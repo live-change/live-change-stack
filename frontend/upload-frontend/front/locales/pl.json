@@ -9,6 +9,9 @@
     "fileInput": "Wprowadzanie pliku",
     "uploadView": "Widok wgrywania",
     "chooseFile": "Wybierz plik",
-    "noFileSelected": "Nie wybrano pliku"
+    "noFileSelected": "Nie wybrano pliku",
+    "dropFile": "Upuść plik",
+    "dropOn": "Upuść na {label}",
+    "fileNotAccepted": "Ten plik nie jest przyjmowany"
   }
 }

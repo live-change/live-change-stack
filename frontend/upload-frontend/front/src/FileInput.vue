@@ -1,14 +1,21 @@
 <template>
-  <span class="relative">
+  <span
+    ref="root"
+    class="file-input relative"
+    :data-file-drop-active="isDropActive ? 'true' : undefined"
+  >
     <slot></slot>
     <input class="hidden-file" :name="name" type="file" :multiple="multiple" :accept="accept"
+           :disabled="disabled"
            @change="handleInputChange" ref="fileInput">
   </span>
 </template>
 
 <script setup>
-  import { ref } from "vue"
+  import { computed, ref } from "vue"
   import { toRefs } from "@vueuse/core"
+
+  import { useFileDropTarget } from "./fileDrop/useFileDropTarget.js"
 
   const props = defineProps({
     accept: {
@@ -20,14 +27,33 @@
     },
     name: {
       type: String
+    },
+    disabled: {
+      type: Boolean,
+      default: false
+    },
+    dropLabel: {
+      type: String
     }
   })
 
   const { multiple } = toRefs(props)
 
   const fileInput = ref()
+  const root = ref(null)
 
   const emit = defineEmits(['input'])
+
+  const { isActive: isDropActive } = useFileDropTarget({
+    element: root,
+    accept: computed(() => props.accept),
+    multiple: computed(() => props.multiple),
+    disabled: computed(() => props.disabled),
+    dropLabel: computed(() => props.dropLabel),
+    onFiles(file) {
+      emit('input', file)
+    }
+  })
 
   function handleFileSelected(file) {
     emit('input', file)
@@ -51,6 +77,11 @@
     position: relative;
     display: flex;
     height: auto;
+  }
+
+  .file-input[data-file-drop-active="true"] {
+    outline: 3px solid #5b5bd6;
+    outline-offset: 4px;
   }
 
   input.hidden-file {

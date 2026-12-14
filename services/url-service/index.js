@@ -112,6 +112,7 @@ const charsets = {
   'bigLetters': randomLettersBig,
   'small': randomLettersSmall + randomDigits,
   'big': randomLettersBig + randomDigits,
+  'email': 'abcdefghijkmnpqrstuvwxyz23456789',
 }
 
 const defaultRandomPathLength = 5
@@ -296,6 +297,9 @@ definition.trigger({
     maxLength: {
       type: Number
     },
+    length: {
+      type: Number
+    },
     redirect: {
       type: Boolean
     },
@@ -337,6 +341,9 @@ definition.action({
       type: String,
     },
     maxLength: {
+      type: Number
+    },
+    length: {
       type: Number
     },
     redirect: {

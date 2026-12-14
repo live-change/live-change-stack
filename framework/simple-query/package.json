@@ -22,7 +22,7 @@
   },
   "type": "module",
   "dependencies": {
-    "@live-change/framework": "^0.9.241",
+    "@live-change/framework": "0.9.241",
     "pluralize": "^8.0.0"
   },
   "devDependencies": {

@@ -103,6 +103,20 @@ test('old slug is findable as redirect after rename', async () => {
   assert.equal(indexed[0].target, 'redir-user')
 })
 
+const emailAlphabet = 'abcdefghijkmnpqrstuvwxyz23456789'
+
+test('email charset and length produce a short unambiguous slug', async () => {
+  const result = await generate('email-slug', undefined, { charset: 'email', length: 4 })
+  assert.match(result.path, new RegExp(`^[${emailAlphabet}]{4}$`))
+})
+
+test('taken email path grows with a hyphen and another email character', async () => {
+  const first = await generate('email-one', undefined, { path: 'k3mn', charset: 'email', length: 4 })
+  const second = await generate('email-two', undefined, { path: 'k3mn', charset: 'email', length: 4 })
+  assert.equal(first.path, 'k3mn')
+  assert.match(second.path, new RegExp(`^k3mn-[${emailAlphabet}]+$`))
+})
+
 test('generated slug is findable on the byUrl and Urls indexes', async () => {
   const result = await generate('index-user', 'Index Person')
   const rows = await urlService().models.Canonical.sortedIndexRangeGet('byUrl', [

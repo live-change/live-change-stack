@@ -9,6 +9,9 @@
     "fileInput": "File Input",
     "uploadView": "Upload View",
     "chooseFile": "Choose File",
-    "noFileSelected": "No file selected"
+    "noFileSelected": "No file selected",
+    "dropFile": "Drop file",
+    "dropOn": "Drop on {label}",
+    "fileNotAccepted": "This file is not accepted"
   }
 }
