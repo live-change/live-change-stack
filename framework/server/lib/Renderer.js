@@ -8,6 +8,11 @@ import vm from 'vm'
 import { constants } from 'vm'
 import { createRequire } from 'module'
 import RenderContext from './RenderContext.js'
+import {
+  completeSitemapUrl,
+  originFromHeaders,
+  sitemapStreamHostname
+} from './sitemapUrl.js'
 
 class Renderer {
   constructor(manifest, settings) {
@@ -257,8 +262,9 @@ class Renderer {
     try {
       res.header('Content-Type', 'application/xml')
       res.status(200)
+      const origin = originFromHeaders(headers || {}, domain)
       const smStream = new SitemapStream({
-        hostname: (process.env.BASE_HREF ?? (domain ? `https://${domain}` : "https://sitemap.com"))+'/'
+        hostname: sitemapStreamHostname(origin)
       })
       smStream.pipe(res)
       
@@ -268,7 +274,9 @@ class Renderer {
       })
 
       function write(routeInfo) {
-        smStream.write(routeInfo)
+        const item = typeof routeInfo === 'string' ? { url: routeInfo } : { ...routeInfo }
+        item.url = completeSitemapUrl(item.url, origin)
+        smStream.write(item)
       }
 
       await sitemapFunction(params, write)

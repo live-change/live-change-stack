@@ -215,6 +215,17 @@ export const render = serverEntry(App, createRouter, config)
 export const sitemap = sitemapEntry(App, createRouter, routerSitemap, config)
 ```
 
+`router.js` exports `sitemap(route, api, ctx)`. The two-argument form `sitemap(route, api)` still works; the third argument is optional.
+
+Default `ctx.origin` comes from the request `Host` (or `x-forwarded-host`). Set `ctx.origin` to override it, for example a canonical production origin. Each URL is completed only where parts are missing: a path like `/kontakt` gets the origin; an absolute URL is left as-is.
+
+```javascript
+export async function sitemap(route, api, ctx) {
+  if (ctx) ctx.origin = canonicalOrigin(ctx.host)
+  route({ name: 'index' }, { changefreq: 'weekly' })
+}
+```
+
 ## Pages – file-based routing
 
 Pages live in `front/src/pages/` and are picked up automatically by `vite-plugin-pages` (exposed as `~pages`):

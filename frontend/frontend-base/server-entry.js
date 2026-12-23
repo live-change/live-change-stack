@@ -4,6 +4,12 @@ import { serverApi } from '@live-change/vue3-ssr/serverApi.js'
 
 import { createApp } from "./main.js"
 import { setTime } from "./time.js"
+import {
+  completeSitemapUrl,
+  headerValue,
+  originFromHeaders,
+  withProtocol
+} from "./sitemapUrl.js"
 
 import { renderHeadToString } from "@vueuse/head"
 import { Theme } from '@primeuix/styled'
@@ -116,7 +122,10 @@ export function sitemapEntry(App, createRouter, routerSitemap, config = {}) {
       windowId
     })
 
-    const host = headers['host']
+    const requestHeaders = headers || {}
+    const host = headerValue(
+      requestHeaders['x-forwarded-host'] || requestHeaders['host'] || requestHeaders['Host']
+    )
     console.error('URL', host, url)
 
     const response = {
@@ -127,17 +136,44 @@ export function sitemapEntry(App, createRouter, routerSitemap, config = {}) {
     }
 
     const { app, router, head, errorLog } = await createApp(
-      config, api, App, createRouter, host, headers, response, url
+      config, api, App, createRouter, host, requestHeaders, response, url
     )
 
-    const domain = api.metadata.config.value.domain
+    const clientConfig = api.metadata.config.value || {}
+    const fallbackDomain = clientConfig.baseHref || clientConfig.domain
+    const defaultOrigin = originFromHeaders(requestHeaders, fallbackDomain)
+    const ctx = {
+      headers: requestHeaders,
+      host,
+      origin: defaultOrigin,
+      url
+    }
 
-    const sitemapPrefix = `https://${domain}`
+    const entries = []
+    function route(location, opts = {}) {
+      let href
+      if (typeof location === 'string') {
+        href = location
+      } else if (opts.url) {
+        href = opts.url
+      } else {
+        href = router.resolve(location).href
+      }
+      entries.push({ href, opts })
+    }
 
     try {
-      return routerSitemap((location, opts) => {
-        write({ url: sitemapPrefix + router.resolve(location).href, changefreq: 'daily', priority: 0.5, ...opts })
-      }, api)
+      await routerSitemap(route, api, ctx)
+      const origin = withProtocol(ctx.origin, defaultOrigin) || defaultOrigin
+      for (const { href, opts } of entries) {
+        const { url: optUrl, ...rest } = opts
+        write({
+          url: completeSitemapUrl(optUrl || href, origin),
+          changefreq: 'daily',
+          priority: 0.5,
+          ...rest
+        })
+      }
     } catch (error) {
       console.error('SSR sitemap error:', error.message, error.stack, "URL", url)
       errorLog.push({ message: error.message, stack: error.stack, url: url })
