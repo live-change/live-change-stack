@@ -10,6 +10,10 @@ This chapter describes the typical structure of a Live Change frontend project, 
 
 ```
 my-app/
+  Dockerfile               # production image (two Yarn layers)
+  docker/
+    onlyDependencies.js    # splits package.json for vendor vs full install
+    build-docker-and-upload.sh
   server/                  # backend configuration
     app.config.js          # services list, clientConfig, remote settings
     services.list.js       # service module exports
@@ -27,6 +31,8 @@ my-app/
       entry-client.js      # Vite client entry
       entry-server.js      # Vite SSR entry
 ```
+
+The production `Dockerfile` copies `package-deps-vendor.json` (everything except `@live-change/*`) and runs Yarn, then copies the full `package-deps.json` so a LiveChange bump does not reinstall Vue, PrimeVue and the rest of vendor. Generate both files with `docker/onlyDependencies.js` before `docker build`. See `frontend-template/docker/README.md`.
 
 ## App.vue – root component
 

@@ -157,28 +157,43 @@ export default (definition) => {
       if(objectType === 'user_User' && object === client.user) node.ownerRoles.push('owner')
       if(objectType === 'session_Session' && object === client.session) node.ownerRoles.push('owner')
 
+      let parentsUpdate = Promise.resolve()
+      let disposed = false
       async function disposeParents() {
         const oldParents = node.parents
+        node.parents = []
         return Promise.all(oldParents.map(parent => parent.dispose()))
+      }
+      async function rebuildParents(objectData) {
+        if(disposed) return
+        const oldParents = node.parents
+        const nextParents = objectData ? (await Promise.all(parentsSources.map(async parentSource => {
+          const parentType = parentSource.type || objectData[parentSource.property + 'Type']
+          if(!parentType) return []
+          const property = objectData[parentSource.property]
+          const parents = (Array.isArray(property) ? property : [ property ]).filter(p => !!p)
+          return Promise.all(parents.map(parent => treeNode(parentType, parent)))
+        }))).flat() : []
+        if(disposed) {
+          await Promise.all(nextParents.map(parent => parent.dispose()))
+          return
+        }
+        node.parents = nextParents
+        await Promise.all(oldParents.map(parent => parent.dispose()))
+        if(isLoaded()) await updateRoles()
       }
       const parentsSources = parentsSourcesMap[objectType]
       if(parentsSources) {
         const objectTable = input.table(objectType)
         const objectTableObject = objectTable.object(object)
-        let obsv = false
-        objectObserver = objectTableObject.onChange(async (objectData, oldObjectData) => {
-          await disposeParents()
-          node.parents = objectData ? await Promise.all(parentsSources.map(parentSource => {
-            const parentType = parentSource.type || objectData[parentSource.property + 'Type']
-            if(!parentType) return []
-            const property = objectData[parentSource.property]                        
-            const parents = (Array.isArray(property) ? property : [ property ]).filter(p => !!p)
-            return parents.map(parent => treeNode(parentType, parent))
-          }).flat()) : []
-          obsv = true
+        objectObserver = objectTableObject.onChange((objectData, oldObjectData) => {
+          parentsUpdate = parentsUpdate.then(() => rebuildParents(objectData))
+          return parentsUpdate
         })
       }
       node.dispose = async function() {
+        disposed = true
+        await parentsUpdate
         const disposePromises = []
         if(objectObserver) disposePromises.push(objectObserver.then(obs => obs.dispose()))
         if(publicAccessObserver) disposePromises.push(publicAccessObserver.then(obs => obs.dispose()))

@@ -10,5 +10,6 @@ storage
 backups
 kubeconfig
 package-deps.json
+package-deps-vendor.json
 front/components.d.ts
 build-stats

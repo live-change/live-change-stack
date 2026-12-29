@@ -26,6 +26,9 @@ RUN echo no cache 1
 # APP
 RUN mkdir -p /app
 WORKDIR /app
+COPY package-deps-vendor.json package.json
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc yarn install
+
 COPY package-deps.json package.json
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc yarn install
 

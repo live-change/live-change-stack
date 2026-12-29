@@ -88,3 +88,9 @@ fnm exec -- npm run e2e:headed
 
 Ważne: nie rejestruj `after(...process.exit(...))` w `e2e/env.ts`. Finalny `process.exit(0)` powinien być tylko w `e2eSuite.ts`.
 
+### Docker (dwie warstwy Yarna)
+
+Obraz produkcyjny instaluje zależności w dwóch warstwach: najpierw wszystko poza `@live-change/*`, potem pełna lista z `package.json`. Bump LiveChange nie reinstaluje Vue, PrimeVue i reszty vendor.
+
+Szczegóły: [`docker/README.md`](docker/README.md).
+

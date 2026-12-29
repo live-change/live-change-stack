@@ -11,6 +11,7 @@ pushd "$DIR/.."
 
   set -ex
 
+  ./docker/onlyDependencies.js --exclude '^@live-change/' > package-deps-vendor.json
   ./docker/onlyDependencies.js > package-deps.json
 
   docker build \
