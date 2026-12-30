@@ -51,7 +51,12 @@ class OpLogger {
       }
       return res
     }
-    for(let output of this.outputs) await output({ type: 'put', object, oldObject: res })
+    // Snapshot payloads so later in-place mutations cannot rewrite oplog history.
+    const storedObject = JSON.parse(JSON.stringify(object))
+    const storedOldObject = res == null ? res : JSON.parse(JSON.stringify(res))
+    for(let output of this.outputs) {
+      await output({ type: 'put', object: storedObject, oldObject: storedOldObject })
+    }
     if(profile) {
       const tOut = performance.now()
       debugPut(

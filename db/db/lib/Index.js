@@ -512,7 +512,7 @@ class IndexWriter {
     this.index = index
   }
   isSleeping() {
-    return this.index.state === INDEX_SLEEPING
+    return this.index.state === INDEX_SLEEPING || this.index.closing
   }
   put(object) {
     if(this.isSleeping()) return
@@ -587,21 +587,25 @@ class Index extends Table {
     this.lastPhase = null
     this.waking = false
     this.readyNotified = false
+    this.closing = false
     // Catch-up activity driven by OpLogReader, not table put/delete materialization
     this.activity = createDebouncedActivity()
   }
 
   async put(object) {
+    if(this.closing) return
     const id = object.id
     if(!id) throw new Error(`ID is empty ${JSON.stringify(object)}`)
     return this.atomicWriter.put(object)
   }
 
   async delete(id) {
+    if(this.closing) return
     return this.atomicWriter.delete(id)
   }
 
   async update(id, operations, options) {
+    if(this.closing) return
     if(typeof id != 'string')
       throw new Error(`ID is not string: ${JSON.stringify(id)} while updating table ` + this.name
         + ' with ops' + JSON.stringify(operations))
@@ -799,15 +803,34 @@ class Index extends Table {
     if(this.activity) this.activity.clearError()
     debug("STARTED INDEX", this.name, "IN DATABASE", this.database.name)
   }
+  async waitUntilIdle() {
+    const reader = this.reader
+    if(reader) {
+      while(reader.readingMore) {
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+    }
+    if(this.atomicWriter?.drain) await this.atomicWriter.drain()
+  }
   async deleteIndex() {
-    if(this.reader) {
+    this.closing = true
+    if(this.startPromise) {
       try {
-        this.reader.dispose()
+        await this.startPromise
+      } catch(startError) {
+        // Index may have failed to start; still drop its stores.
+      }
+    }
+    const reader = this.reader
+    if(reader) {
+      try {
+        reader.dispose()
       } catch(disposeError) {
         // ignore
       }
-      this.reader = null
     }
+    await this.waitUntilIdle()
+    this.reader = null
     await this.deleteTable()
   }
   addSource(sourceType, sourceName) {

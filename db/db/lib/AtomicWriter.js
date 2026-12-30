@@ -47,6 +47,10 @@ function updateProperty(of, propertyName, mt) {
 function isObject(item) {
   return (item && typeof item === 'object' && !Array.isArray(item))
 }
+function cloneJson(value) {
+  if(value === undefined) return undefined
+  return JSON.parse(JSON.stringify(value))
+}
 function mergeDeep(target, ...sources) {
   if (!sources.length) return target
   const source = sources.shift()
@@ -142,10 +146,13 @@ const mutators = {
     } else return mergeDeep(obj, value)
   },
   reverseMerge(obj, { property, value }) {
+    // Clone defaults so a shared update object cannot be mutated across rows.
+    const defaults = cloneJson(value)
     if(property) {
-      updateProperty(obj, property, v =>  mergeDeep(value, v))
+      updateProperty(obj, property, v => mergeDeep(defaults, v))
       return obj
-    } else return mergeDeep(value, obj)
+    }
+    return mergeDeep(isObject(defaults) ? defaults : {}, obj)
   },
   conditional(value, { conditions, operations }) {
     for(const condition of conditions) {
@@ -341,6 +348,19 @@ class AtomicWriter {
   cancel() {
     for(const queue of this.writes.values()) {
       queue.operations = []
+    }
+  }
+
+  async drain() {
+    while(this.writes.size) {
+      const pending = []
+      for(const queue of this.writes.values()) {
+        if(queue.writePromise) pending.push(queue.writePromise)
+        if(queue.updatePromise) pending.push(queue.updatePromise)
+        if(queue.readPromise) pending.push(queue.readPromise)
+      }
+      if(!pending.length) break
+      await Promise.allSettled(pending)
     }
   }
 }

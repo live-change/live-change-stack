@@ -26,6 +26,7 @@ export default function getServer() {
         onConnect: () => resolve(client),
         delay
       })
+      client.initialize().catch(reject)
     })
     return server
   })()

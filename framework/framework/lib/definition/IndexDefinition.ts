@@ -31,7 +31,13 @@ class IndexDefinition<T extends IndexDefinitionSpecification> {
     let oldIndex = JSON.parse(JSON.stringify(oldIndexParam))
     oldIndex.indexes = oldIndex.indexes || {}
     let changes: Record<string, any>[] = []
-    if(oldIndex.function !== `${this.function}`) {
+    const functionChanged = oldIndex.function !== `${this.function}`
+    const parametersChanged =
+      JSON.stringify(oldIndex.parameters || {}) !== JSON.stringify(this.parameters || {})
+    const oldStorage = oldIndex.storage || {}
+    const newStorage = this.storage || {}
+    const storageChanged = JSON.stringify(oldStorage) !== JSON.stringify(newStorage)
+    if(functionChanged || parametersChanged || storageChanged) {
       changes.push({ operation: "deleteIndex", name: this.name })
       changes.push({ operation: "createIndex", name: this.name, index: this.toJSON() })
     }
@@ -39,12 +45,6 @@ class IndexDefinition<T extends IndexDefinitionSpecification> {
     if(!oldIndex.search && this.search) changes.push({ operation: "indexSearchEnabled", index: this.name })
     if(oldIndex.search && this.search && JSON.stringify(oldIndex.search) !== JSON.stringify(this.search))
       changes.push({ operation: "indexSearchUpdated", index: this.name })
-
-    const oldStorage = oldIndex.storage || {}
-    const newStorage = this.storage || {}
-    if(JSON.stringify(oldStorage) !== JSON.stringify(newStorage)) {
-      changes.push({ operation: "indexStorageChanged", index: this.name, oldStorage, storage: newStorage })
-    }
 
     return changes
   }

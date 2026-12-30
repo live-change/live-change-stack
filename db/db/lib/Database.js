@@ -254,10 +254,43 @@ class Database {
     return await this.index(name)
   }
 
+  async sleepDependentIndexes(sourceName, visited = new Set()) {
+    if(visited.has(sourceName)) return
+    visited.add(sourceName)
+    for(const [depName, index] of [...this.indexes.entries()]) {
+      if(depName === sourceName) continue
+      const sources = index.configObservable?.value?.sources
+        || this.config.indexes[depName]?.sources
+        || []
+      const dependsOnSource = sources.some(source =>
+        source.type === 'index' && source.name === sourceName)
+      if(!dependsOnSource) continue
+      await this.sleepDependentIndexes(depName, visited)
+      if(!index.isSleeping()) {
+        index.enterSleep(new MissingSourceError('index', sourceName))
+      }
+      if(index.waitUntilIdle) await index.waitUntilIdle()
+    }
+  }
+
   async deleteIndex(name) {
     const config = this.config.indexes[name]
     if(!config) throw new Error(`Index ${name} not found`)
-    const index = this.indexes.get(name)
+    await this.sleepDependentIndexes(name)
+    let index = this.indexes.get(name)
+    if(!index) {
+      try {
+        index = await this.index(name)
+      } catch(openError) {
+        index = null
+      }
+    } else if(index.startPromise) {
+      try {
+        await index.startPromise
+      } catch(startError) {
+        // Continue with delete even if start failed.
+      }
+    }
     if(index) {
       await index.deleteIndex()
       this.indexes.delete(name)
@@ -265,6 +298,8 @@ class Database {
       await this.deleteStore(config.uid + '.data')
       await this.deleteStore(config.uid + '.opLog')
     }
+    this.stores.delete(config.uid + '.data')
+    this.stores.delete(config.uid + '.opLog')
     delete this.config.indexes[name]
     this.saveConfig(this.config)
     this.configObservable.set(JSON.parse(JSON.stringify(this.config)))

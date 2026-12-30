@@ -124,9 +124,12 @@ class Table {
 
   async deleteTable() {
     this.atomicWriter.cancel()
+    if(this.atomicWriter.drain) await this.atomicWriter.drain()
     const config = this.configObservable.value
     await this.database.deleteStore(config.uid + '.data')
     await this.database.deleteStore(config.uid + '.opLog')
+    this.database.stores.delete(config.uid + '.data')
+    this.database.stores.delete(config.uid + '.opLog')
   }
 
   async storeStats() {

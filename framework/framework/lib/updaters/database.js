@@ -7,6 +7,18 @@ import { withStartupPhase } from "../utils/startupProgress.js"
 const cartesian =
   (...a) => a.reduce((a, b) => a.flatMap(d => b.map(e => [d, e].flat())));
 
+export function orderDatabaseChanges(changes) {
+  const deletes = []
+  const creates = []
+  const rest = []
+  for(const change of changes || []) {
+    if(change.operation === 'deleteIndex') deletes.push(change)
+    else if(change.operation === 'createIndex') creates.push(change)
+    else rest.push(change)
+  }
+  return [...deletes, ...rest, ...creates]
+}
+
 const updaterRequestSettings = {
   requestTimeout: 24 * 60 * 60 * 1000 // 24 hours
 }
@@ -305,14 +317,15 @@ async function databaseUpdater(changes, service, app, force) {
 
   debug("DATABASE UPDATER")
 
-  for(let i = 0; i < changes.length; i++) {
-    const change = changes[i]
+  const orderedChanges = orderDatabaseChanges(changes)
+  for(let i = 0; i < orderedChanges.length; i++) {
+    const change = orderedChanges[i]
     debug("PROCESSING CHANGE", change)
     const changeT0 = Date.now()
     const changeLabel = change.operation
       + (change.name ? `:${change.name}` : '')
       + (change.model?.name ? `@${change.model.name}` : (typeof change.model === 'string' ? `@${change.model}` : ''))
-    startupLog('databaseUpdater', service.name, 'change', `${i + 1}/${changes.length}`, changeLabel, 'begin')
+    startupLog('databaseUpdater', service.name, 'change', `${i + 1}/${orderedChanges.length}`, changeLabel, 'begin')
     switch(change.operation) {
       case "createModel": {
         const model = change.model
@@ -414,7 +427,12 @@ async function databaseUpdater(changes, service, app, force) {
         await dao.requestWithSettings(updaterRequestSettings, ['database', 'query'], database, `(${
             async (input, output, { table, update }) =>
               await input.table(table).onChange((obj, oldObj) => {
-                if(obj) output.table(table).update(obj.id, [{ op: 'reverseMerge', value: update }])
+                if(obj) {
+                  output.table(table).update(obj.id, [{
+                    op: 'reverseMerge',
+                    value: JSON.parse(JSON.stringify(update))
+                  }])
+                }
               })
         })`, { table, update })
       } break;

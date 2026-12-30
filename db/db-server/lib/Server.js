@@ -69,9 +69,19 @@ class DatabaseStore {
     if(!store) return;
     return this.backends[store.backendName].closeStore(store)
   }
-  deleteStore(name) {
-    let store = this.getStore(name)
-    return this.backends[store.backendName].deleteStore(store)
+  async deleteStore(name) {
+    let store = this.stores.get(name)
+    if(!store) store = this.getStore(name)
+    try {
+      await this.backends[store.backendName].deleteStore(store)
+    } finally {
+      try {
+        this.backends[store.backendName].closeStore(store)
+      } catch(closeError) {
+        // drop() may already close the LMDB handle
+      }
+      this.stores.delete(name)
+    }
   }
   envStat() {
     const backend = this.backends.default
